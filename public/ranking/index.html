@@ -3,19 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🏆 풍년런 랭킹</title>
+  <title>🎰 옛 잭팟런 기록</title>
   <link rel="stylesheet" href="style.css" />
+  <script>
+    // 2026-12-04 이 페이지는 옛 잭팟런 점수(jackpot-ranking)를 보여 준다 — 지금 풍년런 순위는 모카월드 안 풍년런의 🏆 순위에 있다.
+    // 옛 주소(jackpotrun-web.web.app)로 오면 모카월드 풍년런으로 넘긴다. ?stay=1 이면 옛 기록 그대로(확인용).
+    (function () {
+      try {
+        if (location.hostname !== "jackpotrun-web.web.app") return;
+        if (/[?&]stay=1(&|$)/.test(location.search)) return;
+        location.replace("https://mokaworld.app/pungnyeon/");
+      } catch (e) { /* 그대로 둔다 */ }
+    })();
+  </script>
 </head>
 <body>
   <header>
-    <h1>🏆 풍년런 랭킹</h1>
-    <div class="sub">모카월드 통합 랭킹 · 모든 방이 함께</div>
+    <h1>🎰 옛 잭팟런 기록</h1>
+    <div class="sub">2026-11-23 풍년런으로 바뀌기 전 기록이에요 · 지금 순위는 <a href="https://mokaworld.app/pungnyeon/">풍년런</a> 안 🏆 순위에서 봐요</div>
   </header>
 
   <main id="main">
     <div id="loading" class="state">불러오는 중…</div>
     <div id="error" class="state hidden"></div>
-    <h2 class="sec">🌍 통합 랭킹</h2>
+    <h2 class="sec">🌍 잭팟런 통합 기록(모카월드)</h2>
     <div id="list" class="list"></div>
     <h2 class="sec">📜 예전 기록 <span class="dim">(2026-11-19 이전 · 앱)</span></h2>
     <div id="legacy" class="list"></div>
