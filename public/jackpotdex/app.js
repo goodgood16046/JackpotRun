@@ -67,7 +67,7 @@ boot();
 async function boot() {
   const t = new URLSearchParams(location.search).get("t");
   TOKEN = t;
-  if (!t) return fail("토큰이 없습니다. 카톡에서 \"잭팟웹\" 으로 링크를 받아주세요.");
+  if (!t) return fail("토큰이 없습니다. 카톡에서 \"잭팟도감\" 으로 링크를 받아주세요.");
   try {
     const [snap, catSnap, hallSnap] = await Promise.all([
       get(ref(db, "jackpotdex/" + t)),

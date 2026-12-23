@@ -808,7 +808,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; border: none; ba
 @keyframes tutFinger { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(8px); } }
 
 /* ── 인트로 (타이틀 스플래시) ── */
-/* 인트로/게이트 진입 = 전용 유한 페이드(≤300ms). tin(전역 공용)은 불변 유지, 인트로만 별도. */
+/* 인트로 진입 = 전용 유한 페이드(≤300ms). tin(전역 공용)은 불변 유지, 인트로만 별도. */
 .intro { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; text-align: center; padding: 24px; animation: introFade .28s ease both; }
 @keyframes introFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .intro-reels { display: flex; gap: calc(10px * var(--sc)); }
@@ -831,19 +831,9 @@ button { font-family: inherit; cursor: pointer; color: inherit; border: none; ba
   background: linear-gradient(180deg, #ffe680, var(--amber)); box-shadow: var(--sh-gold); cursor: pointer; animation: gpop .5s cubic-bezier(.2,1.5,.3,1) both; }
 .intro-start:active { transform: translateY(2px) scale(.98); box-shadow: 0 3px 10px rgba(245,158,11,.3); }
 .intro-hint { color: var(--dim); font-size: 11px; margin-top: 4px; }
-/* ── 로그인 게이트(인트로 직후) ── */
-.login-gate .gate-btns { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; margin: 24px auto 0; }
-.gate-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 15px 20px; border-radius: 14px;
-  font-size: 16px; font-weight: 800; cursor: pointer; border: none; animation: gpop .4s cubic-bezier(.2,1.5,.3,1) both; }
-/* 위계: 주=구글(흰 배경·강조 섀도) / 보조=게스트(차분한 panel 톤·dim 라벨) */
-.gate-btn.google { background: #fff; color: #1f2430; box-shadow: 0 8px 26px rgba(0,0,0,.4); }
-.gate-btn.google .gg { font-family: Arial, "Segoe UI", sans-serif; font-weight: 900; font-size: 19px; color: #4285f4; }
-.gate-btn.guest { background: linear-gradient(180deg, var(--panel3), var(--panel2)); color: var(--txt2); border: 1px solid var(--bd2); box-shadow: none; font-weight: 700; animation-delay: .06s; }
-.gate-btn:active { filter: brightness(1.08); transform: translateY(1px); }
-.gate-note { font-size: 11.5px; color: var(--dim); margin-top: 18px; line-height: 1.6; }
-.gate-note b { color: var(--txt2); }
-.gate-btn:disabled { opacity: .5; cursor: default; }
-.gate-loading { font-size: 13px; color: var(--gold); font-weight: 800; margin: 14px auto 0; max-width: 320px; animation: tin .3s ease; }
+/* ── 방 링크 안내 화면(gate.js) — 인트로 모양에 긴 안내 글만 보정 ── */
+.link-gate .intro-sub { max-width: 320px; line-height: 1.6; word-break: keep-all; }
+.link-gate .intro-sub b { color: var(--gold); }
 
 /* ── 실패(런 종료) 배너 ── */
 .fail-banner { background: linear-gradient(180deg, rgba(255,93,108,.18), rgba(255,93,108,.06)); border: 1.5px solid rgba(255,93,108,.55); border-radius: 16px;
@@ -948,40 +938,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; border: none; ba
 .er-msg { font-size: 12.5px; color: var(--txt2); }
 .regbtn.ghost2 { background: var(--panel3); color: var(--txt); border: 1px solid var(--bd2); box-shadow: none; }
 
-/* ── 로그인/계정 ── */
-.auth-line { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; flex-wrap: wrap; }
-.auth-who { font-size: 12.5px; color: #fff; }
-.auth-who b { color: var(--gold); }
-.auth-guest { font-size: 12px; color: var(--dim); }
-.auth-prov { font-size: 9.5px; font-weight: 800; border-radius: 5px; padding: 1px 6px; margin-left: 5px; vertical-align: 1px; }
-.auth-prov.g { color: #fff; background: #4285f4; }
-.auth-prov.a { color: #fff; background: #000; border: 1px solid #555; }
-.auth-in { margin-left: auto; font-size: 12px; font-weight: 800; border-radius: var(--r-pill); padding: 6px 14px; cursor: pointer;
-  color: var(--ink); background: linear-gradient(180deg, #fff, #e6e9ef); border: 1px solid #c7ccd8; }
-.auth-out { margin-left: auto; font-size: 11.5px; font-weight: 700; border-radius: var(--r-pill); padding: 5px 12px; cursor: pointer;
-  color: var(--txt2); background: var(--panel3); border: 1px solid var(--bd2); }
-/* 계정 행: 라벨 + (정보 스택) + 버튼. 정보는 이름/이메일(또는 게스트+안내) 세로 배치. */
-.set-row.acc { align-items: center; }
-.set-row.acc .acc-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; margin-left: 4px; }
-.set-row.acc .acc-who { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.set-row.acc .acc-mail { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.set-row.acc .acc-guest { font-size: 12.5px; font-weight: 700; color: var(--txt2); }
-.set-row.acc .acc-hint { font-size: 10.5px; color: var(--dim); }
-.set-row.acc .set-tog { margin-left: 10px; flex: 0 0 auto; }
-/* 게스트일 때 강조되는 "구글로 로그인/연동" 버튼(흰 배경 + 구글 G). */
-.set-tog.acc-link { display: inline-flex; align-items: center; gap: 6px; color: #1f2430; background: #fff; border-color: #c7ccd8; box-shadow: 0 2px 8px rgba(0,0,0,.28); }
-.set-tog.acc-link .gg { font-family: Arial, "Segoe UI", sans-serif; font-weight: 900; font-size: 14px; color: #4285f4; }
-.set-tog.acc-link:active { filter: brightness(1.05); }
-/* 로그아웃 = 보조 액션(로그인 흰G 주CTA와 위계 대비). 파괴 아님 → red 금지. */
-.set-tog.logout-tog { color: var(--dim); background: transparent; border-color: var(--bd); font-weight: 700; box-shadow: none; }
-
-/* 로그인 오류 배너(게이트 인라인) — 앱 톤. config 오류(콘솔 조치 필요)는 더 눈에 띄게 오래. */
-.gate-error { display: flex; align-items: flex-start; gap: 8px; text-align: left; max-width: 320px; margin: 14px auto 0;
-  background: rgba(255,93,108,.12); border: 1px solid rgba(255,93,108,.5); border-radius: 12px; padding: 11px 13px;
-  font-size: 12px; line-height: 1.55; color: #ffd6d6; animation: tin .3s ease; }
-.gate-error.config { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.55); color: #ffe4a8; }
-.gate-error .ge-ic { flex: 0 0 auto; font-size: 15px; }
-.gate-error .ge-tx { flex: 1 1 auto; min-width: 0; }
 .tut-tip { position: fixed; left: 14px; right: 14px; max-width: 440px; margin: 0 auto; z-index: 202; pointer-events: auto;
   background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--gold); border-radius: 16px; padding: 14px 16px;
   box-shadow: 0 14px 44px rgba(0,0,0,.6); animation: tin .25s ease; }
@@ -1090,11 +1046,11 @@ button { font-family: inherit; cursor: pointer; color: inherit; border: none; ba
 }
 /* 마우스 환경(PC): 인터랙티브 요소 hover 하이라이트 + 커서 */
 @media (hover: hover) and (pointer: fine) {
-  .bigbtn, .spinbtn, .pcard, .bigcard, .iconbtn, .gate-btn, .abtn, .regbtn, .set-tog,
+  .bigbtn, .spinbtn, .pcard, .bigcard, .iconbtn, .abtn, .regbtn, .set-tog,
   .hud-help, .gearbtn, .bchip, .tab, .rankrow, .clear-detail-tog, .reset-link,
   .dex-tab, .rt-btn, .deep-mode, .rsel-row, .iuse, .reco, .chip, .sheet-close, .deep-hud, .backbtn,
   .dex-card.seen, .dex-card.ach, .dex-card.bld { transition: filter var(--press-t) ease, transform var(--press-t) ease; }
-  .bigbtn:hover, .spinbtn:hover:not(:disabled), .pcard:hover, .bigcard:hover, .iconbtn:hover, .gate-btn:hover:not(:disabled),
+  .bigbtn:hover, .spinbtn:hover:not(:disabled), .pcard:hover, .bigcard:hover, .iconbtn:hover,
   .abtn:hover, .regbtn:hover, .set-tog:hover, .hud-help:hover, .gearbtn:hover, .bchip:hover, .tab:hover,
   .dex-tab:hover, .rt-btn:hover, .deep-mode:hover, .rsel-row:hover, .iuse:hover:not(:disabled), .reco:hover, .chip:hover,
   .sheet-close:hover, .deep-hud:hover, .backbtn:hover, .dex-card.seen:hover, .dex-card.ach:hover, .dex-card.bld:hover { filter: brightness(1.1); }
@@ -1308,12 +1264,11 @@ button { font-family: inherit; cursor: pointer; color: inherit; border: none; ba
 .rsel-row:active { transform: scale(.985); }
 .rsel-row.picked { border-color: var(--amber); box-shadow: 0 0 14px rgba(255,210,63,.22); }
 
-/* 가로·짧은 화면(높이≤560px): 인트로/게이트/클리어 세로 압축 + 위에서부터 스크롤 */
+/* 가로·짧은 화면(높이≤560px): 인트로/클리어 세로 압축 + 위에서부터 스크롤 */
 @media (max-height: 560px) {
-  .intro, .login-gate { justify-content: flex-start; min-height: auto; padding-top: 22px; padding-bottom: 22px; gap: 8px; }
+  .intro { justify-content: flex-start; min-height: auto; padding-top: 22px; padding-bottom: 22px; gap: 8px; }
   .intro-reels span { width: 46px; height: 60px; font-size: 28px; }
   .intro-title { font-size: clamp(24px, 7vw, 36px); margin-top: 2px; }
-  .login-gate .gate-btns { margin-top: 14px; }
   .clear-scr { padding-top: 12px; }
   .clear-title { font-size: 26px; }
   /* 항목1: 플레이화면 압축 — 릴 영역 가시 확보(320~414px 높이 가로폰 대응). 세로(>560px) 무영향. */
@@ -1576,4 +1531,6 @@ body.last-spin .lastspin-vig { opacity: 1; animation: vigPulse 1.3s ease-in-out 
 /* 클리어 화면 하단 버튼(정산/앵콜/다음) — 긴 클리어 화면에서도 항상 손이 닿게 화면 하단에 붙인다 */
 .choose-foot.clear-foot { position: sticky; bottom: 0; z-index: 25; margin-left: -13px; margin-right: -13px; padding: 10px 13px calc(10px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, rgba(7,8,15,0), rgba(7,8,15,.92) 30%); }
+/* 작은 폰(≤360px)은 #app 좌우 여백이 9px — 클리어 하단 줄도 같은 폭만 밖으로(-13px 이면 4px 가로 넘침, 2026-11-23) */
+@media (max-width: 360px) { .choose-foot.clear-foot { margin-left: -9px; margin-right: -9px; padding-left: 9px; padding-right: 9px; } }
 .scr-title h1 .art-ico.h1-ico { width: 1.2em; height: 1.2em; vertical-align: -.22em; }

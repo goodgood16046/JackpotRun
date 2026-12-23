@@ -4,6 +4,8 @@ import { Game, PHASE } from "./game.js";
 import * as D from "./data.js";
 import { symTierOf, symCatOf, isAutoDecayTarget } from "./engine.js";
 import * as snd from "./sound.js";
+import { checkLink, linkExpired } from "./link.js";
+import { showLinkGate } from "./gate.js";
 import { ART } from "./art_index.js";   // public/jackpotdex/img 에 존재하는 그림 id 집합(tools/gen_art_index.mjs 로 생성)
 
 const g = new Game();
@@ -185,7 +187,7 @@ let curStage = 0;
 function handle(act, arg, el) {
   switch (act) {
     case "noop": break;
-    case "start": st = g.startRun(selDeep ? 0 : selAsc, selDeep); logShown = g.log.length; lastGain = null; render(); break;
+    case "start": startNewRun(el); break;
     case "deepToggle": selDeep = !selDeep; if (selDeep) selAsc = 0; renderHome(); break;   // 심화모드(주머니) 토글 — 켜면 승천 0 고정(요구치 이중가중 방지)
     case "pouch": openPouchSheet(); break;   // 심화모드 주머니 현황 시트
     case "ascUp": selAsc = Math.min(g.maxPlayableAsc(), selAsc + 1); renderHome(); break;
@@ -238,17 +240,13 @@ function handle(act, arg, el) {
     case "repairConfirmBuy": repairDoBuy(); break;
     case "repairCancel": repairCancel(); break;
     case "devnode": st = g.deviceNodeTake(arg === "equip"); drainToasts(); render(); break;
-    case "restart": st = g.startRun(selDeep ? 0 : selAsc, selDeep); logShown = g.log.length; lastGain = null; render(); break;
+    case "restart": startNewRun(el); break;
     case "home": st = null; render(); break;
     case "introStart": exitIntro(); break;
     case "rank": openRank(); break;
     case "levelRewards": renderLevelRewards(); break;
     case "goalsback": render(); break;
     case "rankMode": rankMode = arg; openRank(); break;
-    case "login": doLogin("google"); break;
-    case "loginApple": doLogin("apple"); break;
-    case "gateGuest": localStorage.setItem("slotweb_seenlogin", "1"); st = null; render(); break;
-    case "logout": doLogout(); break;
     case "rankback": render(); break;
     case "submitRank": submitRank(); break;
     case "endRankSubmit": endRankSubmit(); break;
@@ -276,6 +274,23 @@ function handle(act, arg, el) {
       if (el) { el.textContent = vibeOn ? "켜짐" : "꺼짐"; el.classList.toggle("on", vibeOn); } break;
     case "closeSheet": closeSheet(); break;
   }
+}
+// ── 새 판 — 링크가 (기기 시계로) 지났으면 다시 확인하고 시작한다. 하던 판은 끊지 않는다. ──
+let startChecking = false;   // 확인 중 두 번 눌러도 한 번만
+let startBtn = null;         // 마지막으로 누른 시작 단추 — 다른 화면에 다녀와 다시 눌러도 시작되게
+function markChecking(btn) { if (btn) { btn.disabled = true; btn.textContent = "링크를 확인하고 있어요…"; } }
+async function startNewRun(btn) {
+  startBtn = btn;
+  if (startChecking) { markChecking(btn); return; }
+  if (linkExpired()) {
+    startChecking = true;
+    markChecking(btn);   // 통과든 안내든 화면을 새로 그리므로 단추는 되돌리지 않는다
+    const link = await checkLink();
+    startChecking = false;
+    if (!link.ok) { st = null; snd.bgmStop(); showLinkGate(link.reason); return; }
+    if (startBtn && !startBtn.isConnected) return;   // 기다리는 사이 다른 화면으로 갔으면 시작하지 않는다
+  }
+  st = g.startRun(selDeep ? 0 : selAsc, selDeep); logShown = g.log.length; lastGain = null; render();
 }
 function afterSelect() { drainToasts(); if (st.phase === PHASE.SPIN) lastGain = null; render(); }
 
@@ -953,7 +968,7 @@ function render() {
   tutLive();
 }
 
-// 타이틀/로그인 게이트 장식 릴 — 그림(sym_*)이 있으면 그림, 없으면 이모지(2026-10-28 이모지→그림 교체).
+// 타이틀 장식 릴 — 그림(sym_*)이 있으면 그림, 없으면 이모지(2026-10-28 이모지→그림 교체).
 const INTRO_SYMS = [["cherry", "🍒"], ["golden_bell", "🔔"], ["gem", "💎"], ["lucky7", "7️⃣"], ["star", "⭐"], ["coin_bag", "💰"], ["book", "📘"], ["crown", "👑"], ["wild", "🌀"]];
 const introReelsHtml = () => [["cherry", "🍒"], ["lucky7", "7️⃣"], ["gem", "💎"]].map(([id, e]) => `<span>${icon("sym_" + id, e, "", true)}</span>`).join("");
 // ── 인트로 (타이틀 스플래시) ──
@@ -978,25 +993,7 @@ function renderIntro() {
 function exitIntro() {
   if (introTimer) { clearInterval(introTimer); introTimer = null; }
   snd.resume(); st = null;
-  // 첫 실행(로그인 안 됨 + 이전에 선택 안 함) → 로그인 게이트. 그 외(로그인됨/이미 선택) → 홈.
-  if (!authUser && localStorage.getItem("slotweb_seenlogin") !== "1") renderLoginGate();
-  else render();
-}
-// ── 로그인 게이트 (인트로 직후 첫 1회) — 구글 로그인 / 게스트로 이용하기 ──
-function renderLoginGate() {
-  snd.bgmStop(); gearShow(false);
-  const p = g.profile;
-  app.innerHTML = `
-    <div class="intro login-gate" id="login-gate">
-      <div class="intro-reels">${introReelsHtml()}</div>
-      <h1 class="intro-title">🎰 <span class="g">잭팟 슬롯</span></h1>
-      <div class="intro-sub">${p.runs ? `${esc(titleOf(p.bestScore))} · 최고 ${p.bestScore.toLocaleString()}점` : "시작 방법을 선택하세요"}</div>
-      <div class="gate-btns">
-        <button class="gate-btn google" data-act="login"><span class="gg">G</span> Google로 로그인</button>
-        <button class="gate-btn guest" data-act="gateGuest">👤 게스트로 이용하기</button>
-      </div>
-      <div class="gate-note">로그인하면 랭킹 기록이 계정에 저장돼 <b>기기를 바꿔도 유지</b>돼요.<br>게스트도 언제든 <b>설정 ⚙️</b>에서 로그인할 수 있어요.</div>
-    </div>`;
+  render();
 }
 
 // ── 홈 ──
@@ -1354,7 +1351,6 @@ function openSettings() {
     <button class="sheet-close" data-act="closeSheet">◀ 닫기</button>
     <h3>⚙️ 설정</h3>
     <div class="set-sec">
-      <div class="set-row acc" id="acc-row">${accountRowHtml()}</div>
       <div class="set-row">
         <span class="set-lbl">🔊 소리</span>
         <button class="set-tog${soundOn ? " on" : ""}" data-act="setMute">${soundOn ? "켜짐" : "꺼짐"}</button>
@@ -2445,98 +2441,6 @@ function showBuildInfo(id, el) {
 let _rank = null;
 async function rankMod() { if (!_rank) { try { _rank = await import("./rank.js"); } catch (e) { _rank = null; } } return _rank; }
 
-// ── 로그인(구글) — 게스트는 로그인 없이 그대로. 지연 로드. 애플은 콘솔 설정 후 UI 노출. ──
-let authUser = null;   // {uid,name,photo,email,provider} | null
-// ★팝업 신뢰성: auth 모듈을 미리 로드해 둔다. 로그인 버튼 클릭 핸들러 안에서 import 를 await 하면
-//   사용자 제스처 컨텍스트가 끊겨 브라우저가 signInWithPopup 을 팝업 차단할 수 있음(→ 조용한 실패/리다이렉트).
-//   미리 프리로드해 두면 클릭 시 곧바로 팝업이 떠서 차단을 피함.
-let _authModP = null;
-function authMod() { if (!_authModP) _authModP = import("./auth.js").catch(() => null); return _authModP; }
-let _authResolvedOnce = false;   // 첫 onAuthStateChanged 발화 여부(세션 복원 vs 사용자 로그인 구분)
-async function initAuth() {
-  const a = await authMod(); if (!a) return;
-  try { a.completeRedirect(); } catch (e) {}   // 리다이렉트 로그인 복귀 완료(있으면)
-  a.watchAuth(async (u) => {
-    // 페이지 로드 시 세션 자동복원(첫 발화)은 "방금 로그인"이 아님 → 환영 토스트/게이트 이동 안 함.
-    const silentRestore = !_authResolvedOnce;
-    const justLoggedIn = !silentRestore && !authUser && !!u;
-    _authResolvedOnce = true;
-    authUser = u;
-    const rank = await rankMod();
-    if (rank) rank.setAuthUid(u ? u.uid : null);
-    if (u && rank) {
-      try { await rank.migrateGuestToUser(); } catch (e) {}              // 게스트 기록 → 계정으로 이전
-      if (!rank.savedNick() && u.name) rank.setNick(u.name);             // 닉 없으면 계정 이름 프리필
-      if (g.profile.bestScore > 0) { try { await rank.submitScore({ nick: rank.savedNick() || u.name || "익명", score: g.profile.bestScore, stage: g.profile.bestStage }); } catch (e) {} }
-    }
-    if (justLoggedIn) showToast(`👤 ${u.name || "로그인"} 님 환영해요!`);
-    if (u) localStorage.setItem("slotweb_seenlogin", "1");
-    // 로그인(사용자 액션 또는 리다이렉트 복귀)으로 게이트가 떠 있으면 홈으로. 무음복원 땐 게이트 로직이 알아서 처리.
-    if (u && !silentRestore && $("login-gate")) { st = null; render(); }
-    else refreshAuthUI();
-  });
-}
-function refreshAuthUI() { if ($("end-rank")) setupEndRank(); if ($("acc-row")) renderAccountRow(); }
-function provChip(pid) { if (!pid) return ""; if (pid.indexOf("google") >= 0) return ` <span class="auth-prov g">Google</span>`; if (pid.indexOf("apple") >= 0) return ` <span class="auth-prov a">Apple</span>`; return ""; }
-function accountRowHtml() {
-  if (authUser) {
-    // 로그인됨: 이름/이메일 + 제공자 + 로그아웃
-    const who = esc(authUser.name || authUser.email || "로그인됨");
-    const sub = authUser.email && authUser.email !== authUser.name ? `<span class="acc-mail">${esc(authUser.email)}</span>` : "";
-    return `<span class="set-lbl">👤 계정</span>
-      <span class="acc-info"><span class="acc-who">${who}${provChip(authUser.provider)}</span>${sub}</span>
-      <button class="set-tog logout-tog" data-act="logout">로그아웃</button>`;
-  }
-  // 게스트(비로그인): "구글로 로그인/연동" 버튼을 바로 노출(게스트 기록은 로그인 시 계정으로 이전됨).
-  return `<span class="set-lbl">👤 계정</span>
-    <span class="acc-info"><span class="acc-guest">게스트로 플레이 중</span><span class="acc-hint">로그인하면 기록이 계정에 저장돼요</span></span>
-    <button class="set-tog acc-link" data-act="login"><span class="gg">G</span> 구글로 로그인</button>`;
-}
-function renderAccountRow() { const r = $("acc-row"); if (r) r.innerHTML = accountRowHtml(); }
-async function doLogin(provider) {
-  // 모듈은 initAuth 에서 이미 프리로드됨(캐시된 프라미스) → 사실상 즉시 resolve, 팝업 제스처 유지.
-  const a = await authMod(); if (!a) { showAuthError("로그인 모듈을 불러오지 못했어요. 네트워크(오프라인)를 확인해 주세요."); return; }
-  gateBusy(true);   // 게이트면 "로그인 중" 대기 표시(성공 시 watchAuth 가 홈으로, 리다이렉트면 페이지 이동)
-  clearAuthError();
-  try {
-    if (provider === "apple") await a.signInApple(); else await a.signInGoogle();
-  } catch (e) {
-    gateBusy(false);
-    const code = (e && e.code) || "";
-    // 사용자가 직접 취소/창닫음 — 조용히 안내만
-    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" || code === "auth/user-cancelled") { showToast("로그인이 취소됐어요"); return; }
-    // 팝업 자체가 안 뜬 경우(차단/환경) — auth.js 가 리다이렉트로 폴백하지만, 그마저 막히면 여기로 옴
-    if (code === "auth/popup-blocked") { showAuthError("브라우저가 로그인 팝업을 차단했어요. 팝업 허용 후 다시 시도하거나, 카톡/인앱 브라우저면 크롬·사파리 등 기본 브라우저로 열어 주세요."); return; }
-    // ▼ Firebase 콘솔 설정이 필요한 경우 — 코드로는 못 고침. 사용자에게 명확히 안내.
-    if (code === "auth/operation-not-allowed") { showAuthError("구글 로그인이 아직 켜져 있지 않아요.\nFirebase 콘솔 → Authentication → 로그인 방법 → Google 을 사용 설정해야 해요.", true); return; }
-    if (code === "auth/unauthorized-domain") { showAuthError("이 주소가 로그인 허용 도메인에 없어요.\nFirebase 콘솔 → Authentication → 설정 → 승인된 도메인에 이 사이트 주소를 추가해야 해요.", true); return; }
-    if (code === "auth/network-request-failed") { showAuthError("네트워크 오류로 로그인하지 못했어요. 연결을 확인하고 다시 시도해 주세요."); return; }
-    showAuthError("로그인에 실패했어요: " + (e.message || code || "알 수 없는 오류"));
-  }
-}
-// 로그인 오류를 앱 톤 UI 로 표시(게이트에는 인라인 배너, 그 외 화면에서는 토스트).
-// config=true 이면 관리자가 콘솔에서 조치해야 하는 설정 오류(오래 남기고 눈에 띄게).
-function showAuthError(msg, config) {
-  const gate = $("login-gate");
-  if (gate) {
-    let box = $("gate-error");
-    if (!box) { box = document.createElement("div"); box.id = "gate-error"; box.className = "gate-error"; const btns = gate.querySelector(".gate-btns"); if (btns) btns.after(box); else gate.appendChild(box); }
-    box.classList.toggle("config", !!config);
-    box.innerHTML = `<span class="ge-ic">${config ? "🛠️" : "⚠️"}</span><span class="ge-tx">${esc(msg).replace(/\n/g, "<br>")}</span>`;
-    return;
-  }
-  showToast((config ? "🛠️ " : "⚠️ ") + msg.replace(/\n/g, " "));
-}
-function clearAuthError() { const b = $("gate-error"); if (b) b.remove(); }
-// 로그인 게이트가 떠 있으면 로딩 상태 토글(버튼 비활성 + 안내). 게이트 아니면(설정 등) 무시.
-function gateBusy(on) {
-  const gate = $("login-gate"); if (!gate) return;
-  gate.querySelectorAll(".gate-btn").forEach((b) => { b.disabled = on; });
-  let ov = $("gate-loading");
-  if (on) { if (!ov) { ov = document.createElement("div"); ov.id = "gate-loading"; ov.className = "gate-loading"; ov.textContent = "🔄 로그인 창에서 계정을 선택하세요…"; const btns = gate.querySelector(".gate-btns"); if (btns) btns.after(ov); } }
-  else if (ov) ov.remove();
-}
-async function doLogout() { const a = await authMod(); if (a) await a.signOutUser(); showToast("로그아웃되었어요"); }
 async function openRank() {
   app.innerHTML = `<div class="scr-title"><div class="step-tag">🏆 랭킹</div><h1>명예의 전당</h1><div class="sub">불러오는 중…</div></div><div class="state">⏳</div>`;
   const rank = await rankMod();
@@ -2544,7 +2448,7 @@ async function openRank() {
   const asc = rankMode === "asc";
   const deep = rankMode === "deep";
   const rows = await (deep ? rank.topDeepScores(50) : asc ? rank.topAscScores(50) : rank.topScores(50));
-  const p = g.profile; const myKey = rank.myKey(); const nick = rank.savedNick() || (authUser && authUser.name) || "";
+  const p = g.profile; const myKey = rank.myCid(); const nick = rank.savedNick();
   let list;
   if (rows === null) list = `<div class="icard empty">랭킹을 불러오지 못했어요(네트워크). 잠시 후 다시 시도.</div>`;
   else if (!rows.length) list = `<div class="icard empty">${deep ? "아직 심화모드 기록이 없어요 — 첫 도전자가 되어보세요!" : asc ? "아직 심화 학기 기록이 없어요 — 첫 도전자가 되어보세요!" : "아직 등록된 기록이 없어요 — 첫 주인공이 되어보세요!"}</div>`;
@@ -2555,15 +2459,12 @@ async function openRank() {
     return `<div class="rankrow${me ? " me" : ""}"><div class="rk-pos">${pos}</div><div class="rk-nick">${esc(r.nick || "익명")}${me ? ` <span class="me-tag">나</span>` : ""}</div><div class="rk-score">${(r.score || 0).toLocaleString()}<span class="rk-stage">${tail}</span></div></div>`;
   }).join("");
   const myRow = rows && rows.find && rows.find((r) => r.cid === myKey);
-  const authLine = authUser
-    ? `<div class="auth-line"><span class="auth-who">👤 <b>${esc(authUser.name || "로그인됨")}</b>${provChip(authUser.provider)}</span><button class="auth-out" data-act="logout">로그아웃</button></div>`
-    : `<div class="auth-line"><span class="auth-guest">게스트</span><button class="auth-in" data-act="login">🔓 구글 로그인</button></div>`;
   const toggle = `<div class="rank-toggle"><button class="rt-btn${!asc && !deep ? " on" : ""}" data-act="rankMode" data-arg="normal">일반</button><button class="rt-btn${asc ? " on" : ""}" data-act="rankMode" data-arg="asc">🎓 심화 학기</button><button class="rt-btn${deep ? " on" : ""}" data-act="rankMode" data-arg="deep">🎒 심화모드</button></div>`;
   const reg = deep
-    ? `<div class="rank-reg">${authLine}<div class="sub">내 심화모드 최고 <b>${(p.bestDeepScore || 0).toLocaleString()}</b>점 · S${p.bestDeepStage || 0}${myRow ? ` · <span style="color:var(--gold)">등록됨</span>` : ""}</div><div class="dim" style="font-size:11px;margin-top:4px">심화모드 점수는 심볼 덱 런 종료 시 자동 등록돼요.</div></div>`
+    ? `<div class="rank-reg"><div class="sub">내 심화모드 최고 <b>${(p.bestDeepScore || 0).toLocaleString()}</b>점 · S${p.bestDeepStage || 0}${myRow ? ` · <span style="color:var(--gold)">등록됨</span>` : ""}</div><div class="dim" style="font-size:11px;margin-top:4px">심화모드 점수는 심볼 덱 런 종료 시 자동 등록돼요.</div></div>`
     : asc
-    ? `<div class="rank-reg">${authLine}<div class="sub">내 심화 최고 <b>${(p.bestAscScore || 0).toLocaleString()}</b>점 (심화 ${p.bestAscLevel || 0})${myRow ? ` · <span style="color:var(--gold)">등록됨</span>` : ""}</div><div class="dim" style="font-size:11px;margin-top:4px">심화 학기 점수는 승천 런 종료 시 자동 등록돼요.</div></div>`
-    : `<div class="rank-reg">${authLine}<div class="sub">내 최고 <b>${p.bestScore.toLocaleString()}</b>점 · S${p.bestStage}${myRow ? ` · <span style="color:var(--gold)">등록됨 ${(myRow.score || 0).toLocaleString()}</span>` : ""}</div><div class="reg-row"><input id="nickin" class="nick-input" maxlength="16" placeholder="닉네임 입력" value="${esc(nick)}" /><button class="regbtn" data-act="submitRank"${p.bestScore > 0 ? "" : " disabled"}>🏆 등록</button></div></div>`;
+    ? `<div class="rank-reg"><div class="sub">내 심화 최고 <b>${(p.bestAscScore || 0).toLocaleString()}</b>점 (심화 ${p.bestAscLevel || 0})${myRow ? ` · <span style="color:var(--gold)">등록됨</span>` : ""}</div><div class="dim" style="font-size:11px;margin-top:4px">심화 학기 점수는 승천 런 종료 시 자동 등록돼요.</div></div>`
+    : `<div class="rank-reg"><div class="sub">내 최고 <b>${p.bestScore.toLocaleString()}</b>점 · S${p.bestStage}${myRow ? ` · <span style="color:var(--gold)">등록됨 ${(myRow.score || 0).toLocaleString()}</span>` : ""}</div><div class="reg-row"><input id="nickin" class="nick-input" maxlength="16" placeholder="닉네임 입력" value="${esc(nick)}" /><button class="regbtn" data-act="submitRank"${p.bestScore > 0 ? "" : " disabled"}>🏆 등록</button></div></div>`;
   app.innerHTML = `<button class="backbtn" data-act="rankback">◀ 뒤로</button>
     <div class="scr-title"><div class="step-tag">🏆 랭킹</div><h1>명예의 전당</h1><div class="sub">${deep ? "심화모드 랭킹 TOP 50" : asc ? "심화 학기 랭킹 TOP 50" : "최고 점수 TOP 50"}</div></div>
     ${toggle}${reg}<div class="rank-list">${list}</div>`;
@@ -2641,10 +2542,7 @@ async function setupEndRank() {
   const rank = await rankMod();
   if (!rank) { box.innerHTML = `<div class="er-msg dim">랭킹 연결 안 됨(오프라인) — 점수는 기기에 저장돼요</div>`; return; }
   if (g.profile.bestScore <= 0 && (g.profile.bestAscScore || 0) <= 0 && (g.profile.bestDeepScore || 0) <= 0) { box.innerHTML = ""; return; }
-  const authLine = authUser
-    ? `<div class="auth-line"><span class="auth-who">👤 <b>${esc(authUser.name || "로그인됨")}</b>${provChip(authUser.provider)}</span><button class="auth-out" data-act="logout">로그아웃</button></div>`
-    : `<div class="auth-line"><span class="auth-guest">게스트로 플레이 중</span><button class="auth-in" data-act="login">🔓 구글 로그인</button></div>`;
-  const nick = rank.savedNick() || (authUser && authUser.name) || "";
+  const nick = rank.savedNick();
   let body;
   if (nick) {
     // 일반 기록이 있을 때만 일반 보드 제출 — 심화모드만 플레이한 유저(bestScore=0)가 slotrank 에 0점 행을 만들지 않게
@@ -2666,10 +2564,10 @@ async function setupEndRank() {
       ${ascNote}${deepNote}
       <div class="er-row"><input id="endnick" class="nick-input" maxlength="16" value="${esc(nick)}" /><button class="regbtn" data-act="endRankSubmit">닉 변경</button> <button class="regbtn ghost2" data-act="rank">전체 보기</button></div>`;
   } else {
-    body = `<div class="er-sub">닉네임을 정하거나 로그인하면 이 점수가 랭킹에 올라가요.</div>
+    body = `<div class="er-sub">닉네임을 정하면 이 점수가 랭킹에 올라가요.</div>
       <div class="er-row"><input id="endnick" class="nick-input" maxlength="16" placeholder="닉네임 입력" value="" /><button class="regbtn" data-act="endRankSubmit">🏆 등록</button></div>`;
   }
-  box.innerHTML = `<div class="er-ttl">🏆 명예의 전당</div>${authLine}${body}`;
+  box.innerHTML = `<div class="er-ttl">🏆 명예의 전당</div>${body}`;
 }
 async function endRankSubmit() {
   // 세 모드 점수가 전부 0 이하일 때만 거부(setupEndRank 표시 조건과 동일 — 승천/심화 전용 플레이어 차단 방지)
@@ -2677,6 +2575,7 @@ async function endRankSubmit() {
   if (p.bestScore <= 0 && (p.bestAscScore || 0) <= 0 && (p.bestDeepScore || 0) <= 0) { showToast("아직 기록이 없어요"); return; }
   const rank = await rankMod(); if (!rank) { showToast("랭킹 연결 실패"); return; }
   const nick = ($("endnick")?.value || "").trim() || "익명";
+  rank.setNick(nick);   // 심화 · 승천 기록만 있어도 적은 닉이 남게(submitScore 를 안 거친다)
   showToast("등록 중…");
   // 각 모드는 점수 > 0 일 때만 개별 제출(0점 행 생성 금지)
   if (p.bestScore > 0) {
@@ -2695,4 +2594,3 @@ async function endRankSubmit() {
 
 // 시작 — 인트로 스플래시부터
 renderIntro();
-initAuth();   // 로그인 세션 복원/감지(비차단, 실패해도 게스트로 정상 동작)

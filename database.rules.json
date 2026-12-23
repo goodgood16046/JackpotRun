@@ -23,6 +23,23 @@
       ".write": true
     },
 
+    "jackpotlink": {
+      "$token": {
+        ".read": "data.child('expiresAt').val() > now",
+        ".write": "(!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('expiresAt').val() <= now)",
+        ".validate": "$token.matches(/^[0-9a-f]{24}$/) && newData.hasChildren(['issuedAt', 'expiresAt'])",
+        "issuedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 3600000"
+        },
+        "expiresAt": {
+          ".validate": "newData.isNumber() && newData.val() > now && newData.val() <= now + 90000000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+
     "jackpotrank": {
       ".read": true,
       ".indexOn": ["score"],

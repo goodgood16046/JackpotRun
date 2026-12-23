@@ -59,10 +59,10 @@ JackpotRun/
 ├─ Client/Jackpot/    # ★ Unity 앱 프로젝트 (2022.3.39f1, Android)
 ├─ Docs/              # 설계 문서 + EngineSpec(사양 추출 3부)
 ├─ public/            # 웹 클라이언트 (Firebase Hosting 배포 대상)
-│  ├─ play/           # ★ 브라우저 단독 웹게임 (JS 엔진 내장, 백엔드 불필요)
+│  ├─ play/           # ★ 브라우저 단독 웹게임 (JS 엔진 내장 · 카톡방 링크로만 열림)
 │  ├─ jackpotpick/    # 시작 조합 선택 화면 (뷰어)
 │  ├─ jackpotdex/     # 도감/진행도 (뷰어, img/*.png ×468 — play/ 도 이 그림을 쓴다)
-│  └─ ranking/        # 글로벌 랭킹 보드 (모카월드 통합 랭킹 + 예전 slotrank)
+│  └─ ranking/        # 글로벌 랭킹 보드 (slotrank)
 ├─ tools/             # 이미지 생성 스크립트 (배포 대상 아님)
 ├─ kotlin-reference/  # ★ 구버전 엔진 스냅샷 (읽기 전용 — 확률·공식의 정답지)
 └─ unity-assets/      # ★ 카탈로그·아트 원본 데이터 (배포 대상 아님)
@@ -86,12 +86,13 @@ JackpotRun/
 
 ## `public/play/` — 브라우저 단독 웹게임 (★ 얇은 클라이언트 아님)
 
-**여기만 예외다.** `play/` 는 뷰어가 아니라 **자체 JS 엔진을 가진 게임 본체**로, 백엔드 없이 완결된다.
+**여기만 예외다.** `play/` 는 뷰어가 아니라 **자체 JS 엔진을 가진 게임 본체**다(게임 진행에는 백엔드가 필요 없다).
 2026-08-07 에 모카봇(`C:\dev\KakaoOpenChatBot\web\slot`)에서 이관했고 구 경로엔 리다이렉트만 남았다.
 
 - `engine.js` = `SlotV2Engine.kt` 공식의 JS 포팅(순수함수). 저장은 localStorage `slotweb_profile`.
-- 로그인 · 랭킹은 모카월드 서버(모카스카이 web-account, 2026-11-19): moka.js 가 로그인 문(/account/index.html — 로그인·동의가 끝났으면 바로 복귀(모카월드 서버 2cf2f304 부터), 그 밖은 /world/connect)으로 PKCE 로그인 → Bearer 로 jackpot-scores 기록, jackpot-ranking 은 누구나. Firebase slotrank 는 「예전 기록」 읽기 전용(웹의 예전 기록은 일반 보드만 보여 주고 더 쓰지 않음, 앱은 아직 씀). 둘 다 실패해도 게임은 동작.
-- 검증: `cd public/play && node _harness.mjs` → `{ok,errorCount,errors,notes}`(일반300+심화300+스트레스200런).
+- **카톡방 링크(`?k=<토큰>`)로만 열린다**(2026-12-23, [Docs/ROOM_LINK_DESIGN.md](Docs/ROOM_LINK_DESIGN.md)): `boot.js` → `link.js`(확인) → 통과하면 `ui.js`, 아니면 `gate.js` 안내 화면. 새 판을 누를 때 링크가 지났으면 다시 확인하고, 하던 판은 끊지 않는다. 링크는 모카봇이 RTDB `jackpotlink` 에 만든다.
+- **모카월드 로그인은 없다.** 랭킹은 이 프로젝트 RTDB `slotrank*`(기기마다 한 줄, 닉네임만). 연결이 안 돼도 게임은 동작.
+- 검증: `cd public/play && node _harness.mjs` → `{ok,errorCount,errors,notes}`(일반300+심화300+스트레스200런). 링크 확인은 `node tools/test_link.mjs`.
 - 불변식(일반모드 격리·fmt2·랭킹 분리·양판 패리티)의 단일 소스는
   `C:\dev\KakaoOpenChatBot\workflow\slotdev_rules.md` — **수정 전 반드시 읽을 것**.
 - ⚠️ Unity 앱/Kotlin 판과 **콘텐츠가 갈라져 있다**: 캐릭터 19 · 머신 19 · 장치 24 · 증강 89 · 유물 73 ·
@@ -101,8 +102,8 @@ JackpotRun/
 ## 웹 뷰어(`jackpotpick`·`jackpotdex`·`ranking`) 를 건드릴 때만 해당
 
 - 이 셋은 **자체 게임 로직이 없는 얇은 클라이언트**다 — 백엔드가 RTDB로 push한 데이터를 표시한다.
-- RTDB 노드 소유: `jackpotdex`/`jackpotcmd`/`jackpotcatalog`/`jackpothall`(카톡 봇) ·
-  `jackpotrank`(폐기 — 쓰는 곳 없음) · `slotrank*`(Unity 앱이 씀 · 웹은 예전 기록으로 slotrank 만 읽기). **서로 건드리지 말 것.**
+- RTDB 노드 소유: `jackpotdex`/`jackpotcmd`/`jackpotcatalog`/`jackpothall`/`jackpotlink`(카톡 봇) ·
+  `jackpotrank`(폐기 — 쓰는 곳 없음) · `slotrank*`(웹 `play/` · Unity 앱이 씀). **서로 건드리지 말 것.**
 - 배포: `firebase deploy --only hosting,database --project jackpotrun-web`
 - `unity-assets/` 와 `tools/` 는 배포되지 않는다(hosting public = `public/`).
 - 🔴 **미해결 보안 이슈**: `database.rules.json` 이 사실상 개방 상태다(일부 노드 무인증 read/write,

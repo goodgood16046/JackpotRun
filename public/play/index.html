@@ -4,11 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0a0c14" />
+  <meta name="robots" content="noindex" />
   <title>🎰 잭팟 슬롯</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="app"></div>
+  <!-- 링크 확인이 끝날 때까지 보이는 한 줄 — 게임 · 안내 화면이 덮어쓴다. -->
+  <div id="app"><div class="intro"><div class="intro-sub">링크를 확인하고 있어요…</div></div></div>
   <button id="gearbtn" class="gearbtn" data-act="settings" style="display:none" aria-label="설정">⚙️</button>
   <div id="toast"></div>
   <div id="sheet-root"></div>
@@ -35,6 +37,6 @@
     })();
   </script>
 
-  <script type="module" src="ui.js"></script>
+  <script type="module" src="boot.js"></script>
 </body>
 </html>
